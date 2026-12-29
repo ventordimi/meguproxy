@@ -1,14 +1,16 @@
 {
   "manifest_version": 3,
   "name": "MeguProxy",
-  "version": "1.2",
-  "description": "Управление проксированием сайтов по правилам средствами SOCKS/HTTP, а также фильтрация от трекеров средствами списков | Автор: Ventor DIMITRUSH",
+  "version": "2.0.1",
+  "description": "Проксирование сайтов по правилам через SOCKS/HTTP (несколько прокси, резерв и балансировка), фильтрация рекламы и трекеров списками | Автор: Ventor DIMITRUSH",
   "browser_specific_settings": {
     "gecko": {
       "id": "senkoproxy@cla.st",
-      "strict_min_version": "109.0",
+      "strict_min_version": "142.0",
       "data_collection_permissions": {
-        "required": ["none"]
+        "required": [
+          "none"
+        ]
       }
     }
   },
@@ -16,25 +18,54 @@
   "permissions": [
     "proxy",
     "storage",
+    "unlimitedStorage",
     "tabs",
     "alarms",
     "webRequest",
-    "webRequestBlocking"
+    "webRequestBlocking",
+    "scripting",
+    "theme"
   ],
   "host_permissions": [
     "<all_urls>"
   ],
   "icons": {
-    "64": "icon.png"
+    "16": "icons/on-16.png",
+    "32": "icons/on-32.png",
+    "48": "icons/on-48.png",
+    "64": "icons/on-64.png",
+    "96": "icons/on-96.png",
+    "128": "icons/on-128.png"
   },
   "background": {
-    "scripts": ["background.js"]
+    "scripts": [
+      "common.js",
+      "background.js"
+    ]
   },
   "action": {
     "default_popup": "popup.html",
     "default_title": "MeguProxy",
     "default_icon": {
-      "64": "icon.png"
+      "16": "icons/on-16.png",
+      "32": "icons/on-32.png",
+      "48": "icons/on-48.png",
+      "64": "icons/on-64.png",
+      "96": "icons/on-96.png",
+      "128": "icons/on-128.png"
     }
-  }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "webrtc.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true
+    }
+  ]
 }

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>MeguProxy — Редактор правил</title>
+  <link rel="icon" href="icons/on-32.png">
+  <link rel="stylesheet" href="ui.css">
+  <style>
+    html, body { height: 100%; }
+    body { display: flex; flex-direction: column; overflow: hidden; }
+    .top { display: grid; grid-template-columns: 1fr minmax(300px, 560px) 1fr; align-items: center; gap: 14px; padding: 10px 16px; background: var(--card); }
+    .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .brand img { width: 26px; height: 26px; }
+    .brand .t { font-size: 17px; font-weight: 800; white-space: nowrap; }
+    .brand .c { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .search { position: relative; }
+    .search input { padding: 10px 14px 10px 34px; border-radius: 11px; font-size: 14px; }
+    .search .lens { position: absolute; left: 11px; top: 10px; opacity: .6; pointer-events: none; display: flex; }
+    .dirty .ic { width: 10px; height: 10px; }
+    .dirty [data-icon] { margin-right: 4px; vertical-align: 0; }
+    #bad .ic { margin-right: 5px; }
+    .search .cnt { position: absolute; right: 12px; top: 10px; font-size: 12px; color: var(--muted); pointer-events: none; }
+    .results { position: absolute; left: 0; right: 0; top: calc(100% + 6px); background: var(--card); border: 1px solid var(--line); border-radius: 11px; max-height: 60vh; overflow-y: auto; z-index: 20; display: none; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+    .results.open { display: block; }
+    .res { display: flex; gap: 10px; padding: 7px 12px; cursor: pointer; font-family: Consolas, "JetBrains Mono", monospace; font-size: 12.5px; }
+    .res:hover, .res.sel { background: var(--chip); }
+    .res .ln { color: var(--muted); min-width: 52px; text-align: right; }
+    .res .tx { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .res .sec { color: var(--muted); font-family: Inter, Arial, sans-serif; font-size: 11px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .res mark { background: var(--warn); color: #000; border-radius: 3px; }
+    .res.head .tx { font-weight: 700; }
+    .res.more { color: var(--muted); cursor: default; font-family: inherit; }
+    .actions { display: flex; justify-content: flex-end; gap: 8px; align-items: center; }
+    .bar { display: flex; flex-wrap: wrap; gap: 22px; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--line); }
+    .bar .switch { font-weight: 500; }
+    .main { flex: 1; display: flex; min-height: 0; }
+    #editor { flex: 1; min-width: 0; margin: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--input); overflow: hidden; display: flex; }
+    #editor:focus-within { border-color: var(--accent); }
+    #editor .cm-editor { flex: 1; height: 100%; outline: 0; }
+    .side { width: 380px; flex: none; margin: 12px 12px 12px 0; background: var(--card); border-radius: 12px; padding: 12px; overflow-y: auto; display: none; }
+    .side.open { display: block; }
+    .help { margin: 12px 12px 12px 0; width: 380px; flex: none; background: var(--card); border-radius: 12px; padding: 14px; overflow-y: auto; display: none; font-size: 12.5px; }
+    .help.open { display: block; }
+    .help code { background: var(--input); padding: 1px 5px; border-radius: 5px; font-family: Consolas, monospace; }
+    .help h3 { margin: 0 0 8px; font-size: 14px; }
+    .help p { margin: 6px 0; }
+    .foot { display: flex; gap: 16px; align-items: center; padding: 0 16px 10px; font-size: 12px; color: var(--muted); min-height: 22px; }
+    .foot .st { color: var(--ok); }
+    .foot .st.bad { color: var(--bad); }
+    .dirty { color: var(--warn); font-weight: 700; display: none; }
+    .dirty.on { display: inline-flex; align-items: center; }
+    .banner { display: none; background: var(--warn); color: #000; padding: 7px 16px; font-weight: 600; }
+    .banner.on { display: flex; gap: 12px; align-items: center; }
+    .banner button { background: rgba(0,0,0,.15); color: #000; }
+    button.on { background: var(--accent); color: #fff; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div class="brand"><img src="icons/on-64.png" alt=""><span class="t">Редактор правил</span><span id="count" class="c"></span></div>
+    <div class="search">
+      <span class="lens" data-icon="search"></span>
+      <input id="q" type="text" placeholder="Поиск по спискам, доменам и адресам" spellcheck="false" autocomplete="off">
+      <span id="qcnt" class="cnt"></span>
+      <div id="results" class="results"></div>
+    </div>
+    <div class="actions">
+      <span id="dirty" class="dirty"><span data-icon="dot"></span>не сохранено</span>
+      <button id="helpBtn" type="button">Синтаксис</button>
+      <button id="listsBtn" type="button">Списки</button>
+      <button id="saveBtn" class="primary" type="button">Сохранить</button>
+    </div>
+  </div>
+  <div class="bar">
+    <label class="switch"><input id="enabled" type="checkbox"><span class="track"></span>Расширение включено</label>
+    <label class="switch" title="Если основной сайт вкладки не проксируется, его второстепенные соединения (CDN, виджеты, счётчики) тоже идут напрямую, даже если их домены есть в правилах"><input id="directThirdParty" type="checkbox"><span class="track"></span>Не проксировать второстепенные соединения на сайтах, которые идут напрямую</label>
+    <label class="switch" title="На сайтах, которые идут через прокси, WebRTC отключается: иначе он раскрывает реальный IP в обход прокси. Звонки и демонстрация экрана на таких сайтах работать не будут."><input id="blockWebRTC" type="checkbox"><span class="track"></span>Защита от утечки IP через WebRTC на проксируемых сайтах</label>
+  </div>
+  <div id="banner" class="banner"><span>Правила изменены в другом окне.</span><button id="reloadBtn" type="button">Загрузить заново</button></div>
+  <div class="main">
+    <div id="editor"></div>
+    <div id="side" class="side"><div id="listsUi"></div></div>
+    <div id="help" class="help">
+      <h3>Как писать правила</h3>
+      <p><code>*.site.com</code> — домен и все его поддомены</p>
+      <p><code>site.com</code> — только этот домен (и www.)</p>
+      <p><code>~слово</code> — любой домен, содержащий подстроку</p>
+      <p><code>/^cdn\d+\.site\.com$/</code> — регулярное выражение</p>
+      <p><code>1.2.3.4</code>, <code>1.2.3.0/24</code> — IP и подсети</p>
+      <p><code># …</code> — комментарий</p>
+      <h3 style="margin-top:14px">Исключения на сайте</h3>
+      <p>После правила через <code>//</code> перечислите через <code>;</code> домены, IP или IP:порт, которые <b>не будут</b> проксироваться, пока вы находитесь на этом сайте:</p>
+      <p><code>*.site.com // cdn.site.com; 10.0.0.5; 1.2.3.4:8443</code></p>
+      <p>Домен в исключении действует вместе с поддоменами.</p>
+      <h3 style="margin-top:14px">Списки</h3>
+      <p>Сначала идут ваши правила, затем каждый подключённый список со своего заголовка <code># Название</code> или <code># https://ссылка</code>.</p>
+      <p>Строки, которые вы добавите или удалите внутри списка, сохраняются как ваши правки и остаются после обновления списка.</p>
+      <p>Удалите заголовок со всеми строками — список будет отключён. Новый заголовок <code># https://…</code> подключит список по ссылке.</p>
+    </div>
+  </div>
+  <div class="foot"><span id="status" class="st"></span><span id="bad"></span></div>
+  <script src="vendor/codemirror.js"></script>
+  <script src="common.js"></script>
+  <script src="lists-ui.js"></script>
+  <script src="editor.js"></script>
+</body>
+</html>
